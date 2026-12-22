@@ -34,7 +34,12 @@ class _GovernadoresScreenState extends State<GovernadoresScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           spacing: AppSpacing.lg,
           children: [
-            _Header(races: races, turno: controller.turno.label),
+            _Header(
+              races: races,
+              turno: controller.turno.label,
+              feed: _FeedState.of(controller),
+              lastUpdate: controller.detailsUpdatedAt,
+            ),
             _SemDisputas(
               pendente: controller.detailsPending,
               turno: controller.turno.label,
@@ -67,7 +72,12 @@ class _GovernadoresScreenState extends State<GovernadoresScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: AppSpacing.lg,
         children: [
-          _Header(races: races, turno: controller.turno.label),
+          _Header(
+            races: races,
+            turno: controller.turno.label,
+            feed: _FeedState.of(controller),
+            lastUpdate: controller.detailsUpdatedAt,
+          ),
           if (segundoTurno && eleitos.isNotEmpty)
             ElectedSummary(races: eleitos),
           GovernorMap(races: noMapa),
@@ -94,10 +104,17 @@ class _GovernadoresScreenState extends State<GovernadoresScreen> {
 }
 
 class _Header extends StatelessWidget {
-  const _Header({required this.races, required this.turno});
+  const _Header({
+    required this.races,
+    required this.turno,
+    required this.feed,
+    required this.lastUpdate,
+  });
 
   final List<GovernorRace> races;
   final String turno;
+  final _FeedState feed;
+  final DateTime? lastUpdate;
 
   static const _rowBreakpoint = 900.0;
 
@@ -151,7 +168,7 @@ class _Header extends StatelessWidget {
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        const status = _SystemStatus(connected: false, lastUpdate: null);
+        final status = _SystemStatus(feed: feed, lastUpdate: lastUpdate);
 
         if (constraints.maxWidth < _rowBreakpoint) {
           return Column(
@@ -173,14 +190,47 @@ class _Header extends StatelessWidget {
   }
 }
 
-/// Estado da conexão com o feed.
+/// Situação do feed que alimenta esta tela.
 ///
-/// Sem feed ligado, mostrar "Conectado TSE-DF" seria mentira — o painel diz
-/// que não há canal até existir um.
-class _SystemStatus extends StatelessWidget {
-  const _SystemStatus({this.connected = false, this.lastUpdate});
+/// É a varredura por UF, não a consulta nacional do cabeçalho: aqui o que
+/// importa é se as cargas de governador chegaram e quando.
+enum _FeedState {
+  /// Cargas por UF em mãos e varredura correndo.
+  live('Conectado TSE-DF', Icons.cloud_done),
 
-  final bool connected;
+  /// Dados válidos, mas o pleito fechou e não há mais o que buscar.
+  closed('Totalização encerrada', Icons.cloud_done),
+
+  /// Primeira varredura ainda em curso.
+  connecting('Conectando ao TSE', Icons.cloud_sync),
+
+  /// Varredura suspensa — aba oculta, por exemplo.
+  paused('Consulta pausada', Icons.cloud_off),
+
+  /// O TSE recusou ou não respondeu.
+  offline('Sem canal TSE', Icons.cloud_off);
+
+  const _FeedState(this.label, this.icon);
+
+  final String label;
+  final IconData icon;
+
+  /// Cinza para tudo que não é canal saudável: cor é alarme, não enfeite.
+  bool get healthy => this == live || this == closed;
+
+  static _FeedState of(ApuracaoController controller) {
+    if (controller.error != null) return offline;
+    if (controller.detailsPending) return connecting;
+    if (controller.countingClosed) return closed;
+    return controller.paused ? paused : live;
+  }
+}
+
+/// Estado da conexão com o feed.
+class _SystemStatus extends StatelessWidget {
+  const _SystemStatus({required this.feed, required this.lastUpdate});
+
+  final _FeedState feed;
   final DateTime? lastUpdate;
 
   @override
@@ -188,7 +238,7 @@ class _SystemStatus extends StatelessWidget {
     final muted = context.text.labelSmall?.copyWith(
       color: context.colors.onSurfaceVariant,
     );
-    final accent = connected
+    final accent = feed.healthy
         ? context.election.leader
         : context.colors.onSurfaceVariant;
 
@@ -223,13 +273,9 @@ class _SystemStatus extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               spacing: AppSpacing.xs,
               children: [
-                Icon(
-                  connected ? Icons.cloud_done : Icons.cloud_off,
-                  size: 14,
-                  color: accent,
-                ),
+                Icon(feed.icon, size: 14, color: accent),
                 Text(
-                  connected ? 'Conectado TSE-DF' : 'Sem canal TSE',
+                  feed.label,
                   style: context.text.labelMedium?.copyWith(color: accent),
                 ),
               ],
@@ -238,7 +284,7 @@ class _SystemStatus extends StatelessWidget {
           bloco(
             'ÚLTIMA ATUALIZAÇÃO',
             Text(
-              lastUpdate == null ? '--:-- BRT' : '${lastUpdate!.hour}h',
+              lastUpdate == null ? '--:--:--' : '${clockOf(lastUpdate!)} BRT',
               style: context.text.labelMedium?.copyWith(
                 color: context.colors.onSurface,
               ),

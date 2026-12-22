@@ -11,6 +11,7 @@ import 'package:painel_eleicoes_2026/widgets/elected_summary.dart';
 import 'package:painel_eleicoes_2026/widgets/governor_map.dart';
 import 'package:painel_eleicoes_2026/widgets/governor_race_card.dart';
 import 'package:painel_eleicoes_2026/widgets/pulse_dot.dart';
+import 'package:painel_eleicoes_2026/util/formatters.dart';
 
 import 'helpers.dart';
 
@@ -235,16 +236,62 @@ void main() {
       expect(doSul, 3); // PR, RS, SC
     });
 
-    testWidgets('sem feed o status não finge conexão', (tester) async {
+    testWidgets('sem carga ainda, o status não finge conexão', (tester) async {
       await pumpInTheme(
         tester,
         const GovernadoresScreen(),
         surface: const Size(1400, 1000),
       );
 
+      // Nada buscado: o painel diz que está tentando, não que conseguiu.
+      expect(find.text('Conectando ao TSE'), findsOneWidget);
+      expect(find.text('Conectado TSE-DF'), findsNothing);
+      expect(find.text('--:--:--'), findsOneWidget);
+    });
+
+    testWidgets('com as UFs em mãos, o painel marca a hora da varredura', (
+      tester,
+    ) async {
+      final controller = fakeApuracao();
+      addTearDown(controller.dispose);
+
+      await controller.load();
+      await controller.loadDetails();
+
+      await pumpInTheme(
+        tester,
+        const GovernadoresScreen(),
+        surface: const Size(1400, 1000),
+        apuracao: controller,
+      );
+
+      expect(controller.detailsUpdatedAt, isNotNull);
+      expect(find.text('Conectando ao TSE'), findsNothing);
+      expect(find.text('--:--:--'), findsNothing);
+      // O 1º turno da fixture está 100% apurado: não há mais o que buscar.
+      expect(find.text('Totalização encerrada'), findsOneWidget);
+      expect(
+        find.text('${clockOf(controller.detailsUpdatedAt!)} BRT'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('falha na carga vira "Sem canal TSE"', (tester) async {
+      final controller = fakeApuracao(status: 503);
+      addTearDown(controller.dispose);
+
+      await controller.load();
+
+      await pumpInTheme(
+        tester,
+        const GovernadoresScreen(),
+        surface: const Size(1400, 1000),
+        apuracao: controller,
+      );
+
+      expect(controller.error, isNotNull);
       expect(find.text('Sem canal TSE'), findsOneWidget);
       expect(find.text('Conectado TSE-DF'), findsNothing);
-      expect(find.text('--:-- BRT'), findsOneWidget);
     });
   });
 

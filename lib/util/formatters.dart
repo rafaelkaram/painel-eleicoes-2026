@@ -28,3 +28,9 @@ String formatDiferenca(int votos) {
 /// `0.0824` vira `8,24 p.p.` — diferença em pontos percentuais.
 String formatPontos(double fracao) =>
     '${_percentual.format(fracao * 100)} p.p.';
+
+/// `18:24:07`, no fuso local.
+String clockOf(DateTime t) {
+  String pad(int n) => n.toString().padLeft(2, '0');
+  return '${pad(t.hour)}:${pad(t.minute)}:${pad(t.second)}';
+}

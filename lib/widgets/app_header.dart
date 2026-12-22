@@ -4,6 +4,7 @@ import '../data/tse_election.dart';
 import '../state/apuracao_controller.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_theme_extensions.dart';
+import '../util/formatters.dart';
 import 'pulse_dot.dart';
 import 'urna_mark.dart';
 
@@ -64,12 +65,6 @@ class PainelAppBar extends StatelessWidget implements PreferredSizeWidget {
       ],
     );
   }
-}
-
-/// `18:24:07`, no fuso local.
-String clockOf(DateTime t) {
-  String pad(int n) => n.toString().padLeft(2, '0');
-  return '${pad(t.hour)}:${pad(t.minute)}:${pad(t.second)}';
 }
 
 /// Badge "AO VIVO - TSE DIVULGAÇÃO" com o pulso verde do design.

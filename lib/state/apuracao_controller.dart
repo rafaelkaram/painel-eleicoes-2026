@@ -47,6 +47,7 @@ class ApuracaoController extends ChangeNotifier with WidgetsBindingObserver {
   Duration _interval = TseClient.minPollInterval;
   Duration? _latencia;
   DateTime? _atualizadoEm;
+  DateTime? _detalhesEm;
   bool _varrendoUfs = false;
   bool _paused = false;
   bool _observando = false;
@@ -73,6 +74,14 @@ class ApuracaoController extends ChangeNotifier with WidgetsBindingObserver {
 
   /// Quando a última carga foi aplicada na tela.
   DateTime? get lastUpdated => _atualizadoEm;
+
+  /// Quando a varredura das UFs terminou pela última vez.
+  ///
+  /// Separado de [lastUpdated] de propósito: a tela de Governos não vive da
+  /// consulta nacional, e sim das 27 cargas por unidade federativa, que
+  /// correm num intervalo próprio. Carimbar as duas com o mesmo relógio
+  /// faria o painel de lá anunciar frescor que não é dele.
+  DateTime? get detailsUpdatedAt => _detalhesEm;
 
   /// `true` quando a repetição está suspensa — aba oculta, por exemplo.
   bool get paused => _paused;
@@ -291,6 +300,7 @@ class ApuracaoController extends ChangeNotifier with WidgetsBindingObserver {
     _governadorUf[alvo] = {
       for (final e in cargas[1].entries) e.key: e.value.result,
     };
+    _detalhesEm = DateTime.now();
 
     notifyListeners();
     _scheduleDetails();
